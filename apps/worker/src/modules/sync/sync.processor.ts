@@ -179,18 +179,22 @@ export async function processManhwaSources(
     lines.push("Cadence: — (check failed, syncing anyway)");
   }
 
-  const existingNums = await repo.getExistingChapterNums(manhwaId);
-  const existingMax = existingNums.size > 0 ? Math.max(...existingNums) : 0;
+  const existingChapters = await repo.getExistingChaptersForSync(manhwaId);
+  const existingMax =
+    existingChapters.length > 0
+      ? Math.max(...existingChapters.map((c) => c.chapterNum))
+      : 0;
 
   for (const source of sources) {
     const { outcome, isWinner } = await processSingleSource(
       source,
       existingMax,
-      existingNums,
+      existingChapters,
       repo,
       result,
       updatedManhwaIds,
-      lines
+      lines,
+      forceFullCheck
     );
     if (!winnerSourceId && isWinner) winnerSourceId = source.sourceId;
 

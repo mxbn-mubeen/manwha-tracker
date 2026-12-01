@@ -1,11 +1,12 @@
 import { db } from '../db';
-import { manhwa, progress, chapters } from '../schema';
-import { eq, sql, and, gt, lt, isNull, inArray, desc } from 'drizzle-orm';
+import { manhwa, progress, chapters, sources } from '../schema';
+import { eq, sql, and, gt, lt, inArray, desc } from 'drizzle-orm';
 
 // Re-export so existing imports of ManhwaRepository still resolve.
 // Read operations (getAll, getById) live in manhwa.read.repository.ts.
 export { ManhwaReadRepository } from './manhwa.read.repository';
 import { ManhwaCreationRepository } from './manhwa.creation.repository';
+import { executeDeleteChapters } from './chapter-delete.helper';
 
 /**
  * Write operations for the manhwa table: create, update, delete, and chapter seeding.
@@ -160,28 +161,34 @@ export class ManhwaRepository {
   /** List every chapter row for a manhwa, newest first — powers the "manage chapters" UI. */
   async getChapters(manhwaId: number) {
     return await db
-      .select()
+      .select({
+        id: chapters.id,
+        manhwaId: chapters.manhwaId,
+        sourceId: chapters.sourceId,
+        sourceUrl: sources.url,
+        adapterKey: sources.adapterKey,
+        chapterNum: chapters.chapterNum,
+        title: chapters.title,
+        url: chapters.url,
+        normalizedUrl: chapters.normalizedUrl,
+        status: chapters.status,
+        duplicateOfChapterId: chapters.duplicateOfChapterId,
+        contentFingerprint: chapters.contentFingerprint,
+        correctionNote: chapters.correctionNote,
+        publishedAt: chapters.publishedAt,
+        discoveredAt: chapters.discoveredAt,
+      })
       .from(chapters)
+      .leftJoin(sources, eq(sources.id, chapters.sourceId))
       .where(eq(chapters.manhwaId, manhwaId))
       .orderBy(desc(chapters.chapterNum));
   }
 
-  /**
-   * Remove a single bad chapter row (e.g. a false-positive from the Telegram
-   * watcher's fallback matcher). Deliberately does not touch progress here —
-   * unlike setLatestChapter's correction path, there is no "new" chapter to
-   * reassign a dangling progress.chapterId to, so the schema's own
-   * onDelete: 'set null' on progress.chapterId is exactly the right behavior:
-   * if someone's progress happened to point at the row being deleted, it
-   * correctly reverts to "no chapter" rather than pointing at a chapter that
-   * no longer exists.
-   */
   async deleteChapter(chapterId: number) {
-    await db.delete(chapters).where(eq(chapters.id, chapterId));
+    await executeDeleteChapters([chapterId], false);
   }
 
   async deleteChaptersBulk(chapterIds: number[]) {
-    if (!chapterIds.length) return;
-    await db.delete(chapters).where(inArray(chapters.id, chapterIds));
+    await executeDeleteChapters(chapterIds, true);
   }
 }

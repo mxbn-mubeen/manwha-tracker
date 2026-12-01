@@ -1,5 +1,6 @@
 export * from './search/search.js';
 export * from './cadence.js';
+export * from './chapter-identity.js';
 
 export function slugify(text: string): string {
   return text

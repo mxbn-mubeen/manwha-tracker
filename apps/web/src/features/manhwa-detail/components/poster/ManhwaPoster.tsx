@@ -1,4 +1,4 @@
-import { Edit, BookOpen, CheckCircle2, ExternalLink, CheckCheck } from 'lucide-react';
+import { Edit, BookOpen, CheckCircle2, ExternalLink, CheckCheck, ListChecks } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ManhwaCoverImage } from '@/features/sources/components';
 
@@ -11,6 +11,7 @@ interface ManhwaPosterProps {
   onContinueReading: () => void;
   onMarkCaughtUp?: () => void;
   onEdit: () => void;
+  onManageChapters?: () => void;
   canEdit?: boolean;
 }
 
@@ -23,6 +24,7 @@ export function ManhwaPoster({
   onContinueReading,
   onMarkCaughtUp,
   onEdit,
+  onManageChapters,
   canEdit = true,
 }: ManhwaPosterProps) {
   const isCaughtUp = latestChapter > 0 && localChapter >= latestChapter;
@@ -100,14 +102,27 @@ export function ManhwaPoster({
 
       {/* ── Edit Manhwa Action Button — only for authorized editors ── */}
       {canEdit && (
-        <button
-          type="button"
-          onClick={onEdit}
-          className="w-full flex items-center justify-center gap-2 bg-[#161719] hover:bg-[#202225] border border-border/25 hover:border-amber-500/30 text-zinc-300 hover:text-white rounded-xl h-10 font-semibold text-xs transition-all btn-press cursor-pointer"
-        >
-          <Edit className="h-3.5 w-3.5 text-zinc-400" />
-          <span>Edit Manhwa</span>
-        </button>
+        <>
+          <button
+            type="button"
+            onClick={onEdit}
+            className="w-full flex items-center justify-center gap-2 bg-[#161719] hover:bg-[#202225] border border-border/25 hover:border-amber-500/30 text-zinc-300 hover:text-white rounded-xl h-10 font-semibold text-xs transition-all btn-press cursor-pointer"
+          >
+            <Edit className="h-3.5 w-3.5 text-zinc-400" />
+            <span>Edit Manhwa</span>
+          </button>
+
+          {onManageChapters && (
+            <button
+              type="button"
+              onClick={onManageChapters}
+              className="w-full flex items-center justify-center gap-2 bg-[#161719] hover:bg-[#202225] border border-border/25 hover:border-cyan-500/30 text-zinc-300 hover:text-white rounded-xl h-10 font-semibold text-xs transition-all btn-press cursor-pointer"
+            >
+              <ListChecks className="h-3.5 w-3.5 text-cyan-400" />
+              <span>Manage / Fix Chapters</span>
+            </button>
+          )}
+        </>
       )}
     </div>
   );

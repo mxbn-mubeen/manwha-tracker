@@ -1,6 +1,7 @@
 import { db } from './db';
 import { manhwa, sources, chapters, syncRuns, type InsertSyncRunRow } from './schema';
 import { eq, and, sql, desc } from 'drizzle-orm';
+import { normalizeChapterUrl, computeChapterFingerprint } from '@manhwa-tracker/utils';
 
 export class SyncRepository {
   /**
@@ -85,7 +86,7 @@ export class SyncRepository {
     const rows = await db
       .select({ publishedAt: chapters.publishedAt, discoveredAt: chapters.discoveredAt, chapterNum: chapters.chapterNum })
       .from(chapters)
-      .where(eq(chapters.manhwaId, manhwaId))
+      .where(and(eq(chapters.manhwaId, manhwaId), eq(chapters.status, 'accepted')))
       .orderBy(desc(chapters.chapterNum))
       .limit(10);
     return rows
@@ -115,6 +116,21 @@ export class SyncRepository {
     return new Set(rows.map(r => r.chapterNum));
   }
 
+  /** Load canonical + flagged chapters for duplicate detection and conflict checks. */
+  async getExistingChaptersForSync(manhwaId: number) {
+    return await db
+      .select({
+        id: chapters.id,
+        chapterNum: chapters.chapterNum,
+        title: chapters.title,
+        normalizedUrl: chapters.normalizedUrl,
+        publishedAt: chapters.publishedAt,
+        status: chapters.status,
+      })
+      .from(chapters)
+      .where(eq(chapters.manhwaId, manhwaId));
+  }
+
   /** Insert newly-discovered chapters in bulk. No-ops for rows where (manhwaId, chapterNum) already exists. */
   async insertChaptersBulk(data: Array<{
     manhwaId: number;
@@ -122,12 +138,34 @@ export class SyncRepository {
     chapterNum: number;
     title: string | null;
     url: string | null;
+    normalizedUrl?: string | null;
+    status?: 'accepted' | 'duplicate_flagged';
+    duplicateOfChapterId?: number | null;
+    contentFingerprint?: string | null;
+    correctionNote?: string | null;
     publishedAt?: Date | null;
   }>): Promise<number> {
     if (data.length === 0) return 0;
+    const rows = data.map((item) => {
+      const normalizedUrl =
+        item.normalizedUrl ?? normalizeChapterUrl(item.url, item.sourceId, item.chapterNum);
+      const contentFingerprint =
+        item.contentFingerprint ??
+        computeChapterFingerprint({
+          chapterNum: item.chapterNum,
+          title: item.title,
+          normalizedUrl,
+        });
+      return {
+        ...item,
+        normalizedUrl,
+        contentFingerprint,
+        status: item.status ?? 'accepted',
+      };
+    });
     const inserted = await db
       .insert(chapters)
-      .values(data)
+      .values(rows)
       .onConflictDoNothing()
       .returning();
     return inserted.length;

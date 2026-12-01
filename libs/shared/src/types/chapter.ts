@@ -1,12 +1,69 @@
+export type ChapterStatus = 'accepted' | 'duplicate_flagged';
+
+export type IgnoredSourceStatus = 'ignored' | 'changed_pending_review' | 'restored';
+
+export type CorrectionAction =
+  | 'delete'
+  | 'renumber'
+  | 'mark_duplicate'
+  | 'ignore_source_entry'
+  | 'restore_source_entry'
+  | 'remove_rejection'
+  | 'keep_ignored'
+  | 'resolve_duplicate';
+
+export type DuplicateConflictStrategy = 'fail' | 'replace_existing' | 'mark_existing_duplicate';
+
 export interface Chapter {
   id: number;
   manhwaId: number;
-  sourceId: number;
+  sourceId: number | null;
   chapterNum: number;
   title: string | null;
   url: string | null;
+  normalizedUrl?: string | null;
+  status?: ChapterStatus | string;
+  duplicateOfChapterId?: number | null;
+  contentFingerprint?: string | null;
+  correctionNote?: string | null;
   publishedAt: Date | null;
   discoveredAt: Date;
+}
+
+export interface IgnoredSourceEntry {
+  id: number;
+  manhwaId: number;
+  sourceId: number | null;
+  sourceUrl?: string | null;
+  adapterKey?: string | null;
+  reportedChapterNum: number;
+  rawUrl: string | null;
+  normalizedUrl: string;
+  reason: string;
+  rejectedFingerprint: string | null;
+  latestDetectedFingerprint: string | null;
+  latestDetectedChapterNum: number | null;
+  latestDetectedTitle: string | null;
+  latestDetectedPublishedAt: Date | null;
+  status: IgnoredSourceStatus | string;
+  createdAt: Date;
+  lastCheckedAt: Date | null;
+  updatedAt: Date;
+}
+
+export interface ChapterCorrection {
+  id: number;
+  manhwaId: number;
+  chapterId: number | null;
+  sourceId: number | null;
+  action: CorrectionAction | string;
+  originalChapterNum: number | null;
+  correctedChapterNum: number | null;
+  targetDuplicateChapterNum: number | null;
+  normalizedUrl: string | null;
+  reason: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: Date;
 }
 
 export interface ChapterInfo {

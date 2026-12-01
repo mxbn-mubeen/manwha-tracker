@@ -1,6 +1,7 @@
 import { db } from '../db';
-import { manhwa, sources, chapters, progress } from '../schema';
-import { eq, and, sql } from 'drizzle-orm';
+import { manhwa, sources, chapters, progress, ignoredSourceEntries } from '../schema';
+import { eq, and, sql, inArray } from 'drizzle-orm';
+import { normalizeChapterUrl, computeChapterFingerprint } from '@manhwa-tracker/utils';
 
 import { TelegramSourceRepository } from './telegram.source.repository';
 
@@ -53,11 +54,11 @@ export class TelegramRepository extends TelegramSourceRepository {
     const [row] = await db
       .select({ max: sql<number | null>`MAX(${chapters.chapterNum})` })
       .from(chapters)
-      .where(eq(chapters.manhwaId, manhwaId));
+      .where(and(eq(chapters.manhwaId, manhwaId), eq(chapters.status, 'accepted')));
     return row?.max ?? 0;
   }
 
-  /** Insert a chapter discovered from a Telegram message. No-ops if (manhwaId, chapterNum) already exists. */
+  /** Insert a chapter discovered from a Telegram message. Respects ignored source entries and no-ops if (manhwaId, chapterNum) already exists. */
   async insertChapter(data: {
     manhwaId: number;
     sourceId: number;
@@ -66,6 +67,36 @@ export class TelegramRepository extends TelegramSourceRepository {
     url: string | null;
     publishedAt: Date | null;
   }) {
+    const normalizedUrl = normalizeChapterUrl(data.url, data.sourceId, data.chapterNum);
+    const activeIgnored = await db
+      .select({
+        reportedChapterNum: ignoredSourceEntries.reportedChapterNum,
+        normalizedUrl: ignoredSourceEntries.normalizedUrl,
+      })
+      .from(ignoredSourceEntries)
+      .where(
+        and(
+          eq(ignoredSourceEntries.manhwaId, data.manhwaId),
+          eq(ignoredSourceEntries.sourceId, data.sourceId),
+          inArray(ignoredSourceEntries.status, ['ignored', 'changed_pending_review']),
+        ),
+      );
+
+    if (
+      activeIgnored.some(
+        (entry) =>
+          entry.normalizedUrl === normalizedUrl || entry.reportedChapterNum === data.chapterNum,
+      )
+    ) {
+      return null;
+    }
+
+    const contentFingerprint = computeChapterFingerprint({
+      chapterNum: data.chapterNum,
+      title: data.title,
+      normalizedUrl,
+    });
+
     const [inserted] = await db
       .insert(chapters)
       .values({
@@ -74,6 +105,8 @@ export class TelegramRepository extends TelegramSourceRepository {
         chapterNum: data.chapterNum,
         title: data.title,
         url: data.url,
+        normalizedUrl,
+        contentFingerprint,
         publishedAt: data.publishedAt,
       })
       .onConflictDoNothing()

@@ -10,4 +10,5 @@ export * from './sources/AddSourceForm';
 export * from './unread-strip/UnreadManhwaStrip';
 export * from './unread-strip/UnreadStripCard';
 export * from './modals/EditManhwaModal';
+export * from './modals/ManageChaptersModal';
 export * from './modals/ManageChaptersSection';

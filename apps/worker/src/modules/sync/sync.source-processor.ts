@@ -1,16 +1,20 @@
-import { SyncRepository } from "@manhwa-tracker/database";
+import { SyncRepository, IgnoredEntriesRepository } from "@manhwa-tracker/database";
 import type { SyncResult, SyncSourceRow } from "@manhwa-tracker/shared";
 import { getAdapter, ASURA_CANONICAL_URL } from "@manhwa-tracker/parser";
 import { type SourceOutcome, humanizeSourceName, describeSourceError, formatDuration } from "./sync.utils";
+import { filterAndPrepareChapters, type ExistingChapterRef } from "./sync.chapter-filter";
+
+const correctionRepo = new IgnoredEntriesRepository();
 
 export async function processSingleSource(
   source: any,
   existingMax: number,
-  existingNums: Set<number>,
+  existingChapters: ExistingChapterRef[],
   repo: SyncRepository,
   result: SyncResult,
   updatedManhwaIds: Set<number>,
-  lines: string[]
+  lines: string[],
+  forceFullCheck: boolean = false
 ): Promise<{ outcome: SourceOutcome; isWinner: boolean }> {
   let outcome: SourceOutcome;
   const startMs = Date.now();
@@ -53,85 +57,113 @@ export async function processSingleSource(
         durationMs: Date.now() - startMs,
       };
     } else {
-      const maxChapter = Math.max(...chapters.map((c: any) => c.chapterNum));
-      const REGRESSION_THRESHOLD = 0.5;
+      const {
+        validChapters,
+        chaptersToInsert,
+        ignoredSkippedCount,
+        changedDetectedCount,
+        duplicateFlaggedCount,
+      } = await filterAndPrepareChapters({
+        manhwaId: source.manhwaId,
+        sourceId: source.sourceId,
+        scrapedChapters: chapters,
+        existingChapters,
+        forceFullCheck,
+        correctionRepo,
+      });
 
-      if (
-        existingMax > 0 &&
-        chapters.length > 0 &&
-        maxChapter < existingMax * REGRESSION_THRESHOLD
-      ) {
-        outcome = {
-          manhwaId: source.manhwaId,
-          sourceUrl: source.url,
-          manhwaTitle: source.manhwaTitle,
-          status: "error",
-          chaptersFound: chapters.length,
-          maxChapterNum: maxChapter,
-          newChapters: 0,
-          reason: `Detected chapter ${maxChapter} but ${existingMax} chapters already exist for this manhwa — likely a parsing failure, skipped this result.`,
-          durationMs: Date.now() - startMs,
-        };
-      } else {
-        const newChapters = chapters.filter(
-          (c: any) => !existingNums.has(c.chapterNum)
-        );
+      if (ignoredSkippedCount > 0) {
+        lines.push(`Ignored filtered: ${ignoredSkippedCount}`);
+      }
+      if (changedDetectedCount > 0) {
+        lines.push(`Changed ignored uploads flagged for review: ${changedDetectedCount}`);
+      }
+      if (duplicateFlaggedCount > 0) {
+        lines.push(`Potential duplicates flagged: ${duplicateFlaggedCount}`);
+      }
 
-        let insertedCount = 0;
-        if (newChapters.length > 0) {
-          const chaptersToInsert = newChapters.map((chapter: any) => ({
-            manhwaId: source.manhwaId,
-            sourceId: source.sourceId,
-            chapterNum: chapter.chapterNum,
-            title: chapter.title,
-            url: chapter.url,
-            publishedAt: chapter.publishedAt ?? null,
-          }));
-          insertedCount = await repo.insertChaptersBulk(chaptersToInsert);
-
-          if (insertedCount > 0) {
-            result.newChapters += insertedCount;
-            if (!updatedManhwaIds.has(source.manhwaId)) {
-              updatedManhwaIds.add(source.manhwaId);
-              await repo.touchManhwaUpdatedAt(source.manhwaId);
-            }
-          }
-        }
-
-        await repo.updateSourceSyncStatus(source.sourceId, maxChapter);
-
-        // Heal stale AsuraScans URL hashes: if the adapter resolved a different
-        // canonical URL (via FlareSolverr solution.url / page.url()), write the
-        // new URL back to the sources table so future syncs use it directly.
-        const canonicalUrl = (chapters as any)[ASURA_CANONICAL_URL] as string | undefined;
-        if (canonicalUrl && canonicalUrl !== source.url && canonicalUrl.startsWith("https://asurascans.com/comics/")) {
-          await repo.updateSourceUrl(source.sourceId, canonicalUrl);
-          console.log(
-            `[sync] 🔄 Healed stale Asura URL for source ${source.sourceId}\n` +
-            `Old URL\n${source.url}\nNew URL\n${canonicalUrl}\n✅ DB updated`
-          );
-        }
-
+      if (validChapters.length === 0) {
         outcome = {
           manhwaId: source.manhwaId,
           sourceUrl: source.url,
           manhwaTitle: source.manhwaTitle,
           status: "success",
           chaptersFound: chapters.length,
-          maxChapterNum: maxChapter,
-          newChapters: insertedCount,
-          reason: null,
+          maxChapterNum: 0,
+          newChapters: 0,
+          reason: ignoredSkippedCount > 0 ? `Filtered ${ignoredSkippedCount} ignored source entries` : null,
           durationMs: Date.now() - startMs,
         };
+      } else {
+        const maxChapter = Math.max(...validChapters.map((c: any) => c.chapterNum));
+        const REGRESSION_THRESHOLD = 0.5;
 
-        if (maxChapter > existingMax) {
-          isWinner = true;
+        if (
+          existingMax > 0 &&
+          validChapters.length > 0 &&
+          maxChapter < existingMax * REGRESSION_THRESHOLD
+        ) {
+          outcome = {
+            manhwaId: source.manhwaId,
+            sourceUrl: source.url,
+            manhwaTitle: source.manhwaTitle,
+            status: "error",
+            chaptersFound: validChapters.length,
+            maxChapterNum: maxChapter,
+            newChapters: 0,
+            reason: `Detected chapter ${maxChapter} but ${existingMax} chapters already exist for this manhwa — likely a parsing failure, skipped this result.`,
+            durationMs: Date.now() - startMs,
+          };
+        } else {
+          let insertedCount = 0;
+          if (chaptersToInsert.length > 0) {
+            insertedCount = await repo.insertChaptersBulk(chaptersToInsert);
+            const canonicalInserted = chaptersToInsert.filter((c) => c.status === "accepted").length;
+
+            if (insertedCount > 0) {
+              result.newChapters += insertedCount;
+              if (canonicalInserted > 0 && !updatedManhwaIds.has(source.manhwaId)) {
+                updatedManhwaIds.add(source.manhwaId);
+                await repo.touchManhwaUpdatedAt(source.manhwaId);
+              }
+            }
+          }
+
+          await repo.updateSourceSyncStatus(source.sourceId, maxChapter);
+
+          const canonicalUrl = (chapters as any)[ASURA_CANONICAL_URL] as string | undefined;
+          if (canonicalUrl && canonicalUrl !== source.url && canonicalUrl.startsWith("https://asurascans.com/comics/")) {
+            await repo.updateSourceUrl(source.sourceId, canonicalUrl);
+            console.log(
+              `[sync] 🔄 Healed stale Asura URL for source ${source.sourceId}\n` +
+              `Old URL\n${source.url}\nNew URL\n${canonicalUrl}\n✅ DB updated`
+            );
+          }
+
+          const noteParts: string[] = [];
+          if (changedDetectedCount > 0) noteParts.push(`${changedDetectedCount} changed ignored entry pending review`);
+          if (duplicateFlaggedCount > 0) noteParts.push(`${duplicateFlaggedCount} potential duplicate(s) flagged`);
+
+          outcome = {
+            manhwaId: source.manhwaId,
+            sourceUrl: source.url,
+            manhwaTitle: source.manhwaTitle,
+            status: "success",
+            chaptersFound: validChapters.length,
+            maxChapterNum: maxChapter,
+            newChapters: insertedCount,
+            reason: noteParts.length > 0 ? noteParts.join("; ") : null,
+            durationMs: Date.now() - startMs,
+          };
+
+          if (maxChapter > existingMax && insertedCount > 0) {
+            isWinner = true;
+          }
         }
       }
     }
   } catch (err) {
-    const isBlocked =
-      err instanceof Error && err.name === "CloudflareBlockedError";
+    const isBlocked = err instanceof Error && err.name === "CloudflareBlockedError";
     outcome = {
       manhwaId: source.manhwaId,
       sourceUrl: source.url,
@@ -146,7 +178,6 @@ export async function processSingleSource(
   }
 
   const durationLabel = formatDuration(outcome.durationMs);
-
   lines.push(`Source: ${humanizeSourceName(outcome.sourceUrl)}`);
   if (outcome.status === "success") {
     if (outcome.newChapters > 0) {
@@ -167,13 +198,9 @@ export async function processSingleSource(
   }
 
   const rowStatus: SyncSourceRow["status"] =
-    outcome.status === "blocked"
-      ? "failed"
-      : outcome.status === "error"
-        ? "issue"
-        : outcome.newChapters > 0
-          ? "new"
-          : "no_new";
+    outcome.status === "blocked" ? "failed"
+      : outcome.status === "error" ? "issue"
+        : outcome.newChapters > 0 ? "new" : "no_new";
 
   result.rows.push({
     source: humanizeSourceName(outcome.sourceUrl),

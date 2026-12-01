@@ -12,6 +12,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': resolve(__dirname, './src'),
+      '@manhwa-tracker/shared': resolve(__dirname, '../../libs/shared/src/index.ts'),
       '@manhwa-tracker/utils': resolve(__dirname, '../../libs/utils/src/index.ts'),
     },
   },

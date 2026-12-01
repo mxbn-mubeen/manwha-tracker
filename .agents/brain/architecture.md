@@ -86,7 +86,8 @@ manwha-tracker/
 │   │   │   │   │   │   │   └── ChapterQuickEdit.tsx  Latest chapter display + +1/+2/+5 quick-increment
 │   │   │   │   │   │   ├── modals/
 │   │   │   │   │   │   │   ├── EditManhwaModal.tsx   createPortal modal with scroll-lock
-│   │   │   │   │   │   │   └── ManageChaptersSection.tsx  Used by EditManhwaModal
+│   │   │   │   │   │   │   ├── ManageChaptersSection.tsx Tabbed chapter/ignored/history orchestrator
+│   │   │   │   │   │   │   └── chapters/               Sub-components for chapter corrections, ignored source entries, duplicate review, and audit history
 │   │   │   │   │   │   ├── poster/
 │   │   │   │   │   │   │   └── ManhwaPoster.tsx      Cover image, status-themed Continue Reading CTA, Edit button
 │   │   │   │   │   │   ├── progress/

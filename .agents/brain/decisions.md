@@ -325,3 +325,37 @@ Append-only log. Never delete entries.
   - apps/web/src/features/stats/StatsPage.tsx (extracted StatusBreakdownCard)
   - apps/web/src/features/search/GlobalSearch.tsx (extracted SearchResultsList)
 - Date: 2026-11-18
+
+---
+
+- Decision: Store rejected scanlator uploads in `ignored_source_entries` keyed by `(manhwa_id, source_id, normalized_url)` with deterministic metadata/image fingerprints and append-only `chapter_corrections` audit history, while removing rejected chapters from canonical `chapters` and filtering cadence/latest queries by `chapters.status = 'accepted'`.
+- Reason: Simply deleting a bad chapter from `chapters` caused the next sync to re-import it; meanwhile dropping the `(manhwa_id, chapter_num)` unique constraint would complicate progress links. Removing ignored entries from canonical `chapters` frees the slot for other scanlators while keeping the rejection persistent, source-specific, and recheckable (never permanently blacklisting a URL). Fingerprinting intentionally excludes relative `publishedAt` values to prevent false-positive change alerts from `parseRelativeTime` clock drift, relying instead on stable normalized URLs/titles/chapter numbers plus forward-refresh detection and rate-conscious full-refresh image inspection.
+- Alternatives considered: Soft-deleting directly inside `chapters` via `status = 'rejected'` (blocked other scanlators from filling `(manhwa_id, chapter_num)` due to the unique index); global URL blacklisting (would break recovery when scanlators replace wrong chapter content on the same URL).
+- Affected modules:
+  - `libs/shared/src/types/chapter.ts` & `libs/shared/src/constants.ts`
+  - `libs/utils/src/chapter-identity.ts` & `chapter-identity.test.ts`
+  - `libs/database/src/schema/index.ts` & `migrations/0004_chapter_corrections.sql`
+  - `libs/database/src/manhwa/` (`chapter-correction.repository.ts`, `ignored-entries.repository.ts`, `correction-audit.repository.ts`, `manhwa.repository.ts`, `manhwa.read.repository.ts`)
+  - `libs/database/src/sync.repository.ts` & `libs/database/src/telegram/telegram.repository.ts`
+  - `libs/parser/src/chapter-inspect.ts`
+  - `apps/worker/src/modules/sync/` (`sync.chapter-filter.ts`, `sync.source-processor.ts`, `sync.processor.ts`)
+  - `apps/api/src/modules/manhwa/` (`chapter-correction.service.ts`, `chapter-correction.procedures.ts`, `manhwa.router.ts`)
+  - `apps/web/src/features/manhwa-detail/components/modals/` (`ManageChaptersSection.tsx` & `chapters/`)
+- Date: 2026-12-01
+
+---
+
+- Decision: Store rejected scanlator uploads in `ignored_source_entries` keyed by `(manhwa_id, source_id, normalized_url)` with deterministic metadata/image fingerprints and append-only `chapter_corrections` audit history, while removing rejected chapters from canonical `chapters` and filtering cadence/latest queries by `chapters.status = 'accepted'`.
+- Reason: Simply deleting a bad chapter from `chapters` caused the next sync to re-import it; meanwhile dropping the `(manhwa_id, chapter_num)` unique constraint would complicate progress links. Removing ignored entries from canonical `chapters` frees the slot for other scanlators while keeping the rejection persistent, source-specific, and recheckable (never permanently blacklisting a URL). Fingerprinting intentionally excludes relative `publishedAt` values to prevent false-positive change alerts from `parseRelativeTime` clock drift, relying instead on stable normalized URLs/titles/chapter numbers plus forward-refresh detection and rate-conscious full-refresh image inspection.
+- Alternatives considered: Soft-deleting directly inside `chapters` via `status = 'rejected'` (blocked other scanlators from filling `(manhwa_id, chapter_num)` due to the unique index); global URL blacklisting (would break recovery when scanlators replace wrong chapter content on the same URL).
+- Affected modules:
+  - `libs/shared/src/types/chapter.ts` & `libs/shared/src/constants.ts`
+  - `libs/utils/src/chapter-identity.ts` & `chapter-identity.test.ts`
+  - `libs/database/src/schema/index.ts` & `migrations/0004_chapter_corrections.sql`
+  - `libs/database/src/manhwa/` (`chapter-correction.repository.ts`, `ignored-entries.repository.ts`, `correction-audit.repository.ts`, `manhwa.repository.ts`, `manhwa.read.repository.ts`)
+  - `libs/database/src/sync.repository.ts` & `libs/database/src/telegram/telegram.repository.ts`
+  - `libs/parser/src/chapter-inspect.ts`
+  - `apps/worker/src/modules/sync/` (`sync.chapter-filter.ts`, `sync.source-processor.ts`, `sync.processor.ts`)
+  - `apps/api/src/modules/manhwa/` (`chapter-correction.service.ts`, `chapter-correction.procedures.ts`, `manhwa.router.ts`)
+  - `apps/web/src/features/manhwa-detail/components/modals/` (`ManageChaptersSection.tsx` & `chapters/`)
+- Date: 2026-12-01

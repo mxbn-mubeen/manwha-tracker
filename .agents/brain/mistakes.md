@@ -4,6 +4,22 @@ Append-only log. Never delete entries.
 
 ---
 
+- Problem: Comparing series-list metadata fingerprints (`rejectedFingerprint` created without page inspection) against deep page-image fingerprints during rechecks triggered false-positive `changed_pending_review` alerts even when the source had not changed.
+- Cause: `computeChapterFingerprint` returned an unprefixed hash regardless of whether `pageCount`/`imageUrls` were included (`m:` metadata-only vs `c:` content+images), and recheck logic compared the two formats directly.
+- Fix: Prefixed metadata-only digests with `m:` and content-inspected digests with `c:` in `libs/utils/src/chapter-identity.ts`, and updated `sync.chapter-filter.ts` + `chapter-correction.service.ts` to cleanly upgrade an `m:` baseline to `c:` on the first deep inspection instead of falsely flagging a change. Also added `fetchRenderedHtml` fallback in `chapter-inspect.ts` for Cloudflare-protected chapter pages.
+- Status: Resolved
+- Date: 2026-12-01
+
+---
+
+- Problem: Importing runtime constant `IGNORE_REASONS` from `@manhwa-tracker/shared` in Vite dev threw `Uncaught SyntaxError: The requested module '/@fs/.../libs/shared/dist/index.js' does not provide an export named 'IGNORE_REASONS'`.
+- Cause: `libs/shared` compiles to CommonJS (`__exportStar(require(...))` in `dist/index.js`), and `apps/web/vite.config.ts` aliased `@manhwa-tracker/utils` to `src/index.ts` but left `@manhwa-tracker/shared` pointing to compiled `dist/index.js`, whose CJS re-exports are not statically exposed as ESM named exports in Vite dev.
+- Fix: Added `@manhwa-tracker/shared` alias pointing directly to `../../libs/shared/src/index.ts` in `apps/web/vite.config.ts`.
+- Status: Resolved
+- Date: 2026-12-01
+
+---
+
 - Problem: Client requests to `https://manwha-tracker-api.vercel.app` failed with browser CORS block: `Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource`.
 - Cause: (1) `libs/utils/package.json` had `"type": "module"` added while `libs/database` and `apps/api` were CommonJS, triggering `ERR_REQUIRE_ESM` when `db.ts` required `evaluateCadence` during Vercel serverless function cold-boot, throwing `FUNCTION_INVOCATION_FAILED`. (2) In Vercel v2 configuration, defining `"routes"` completely overrides and disables top-level `"headers"`, so edge CORS headers were not applied to preflights or errors.
 - Fix: (1) Compiled `libs/utils` as CommonJS (`"module": "CommonJS"` in `tsconfig.json`, removed `"type": "module"` from `package.json`) so it seamlessly interoperates with `libs/database` and `apps/api`. (2) In `apps/api/vercel.json`, configured an explicit `OPTIONS` route returning `status: 204` with full CORS headers directly at the Vercel edge. (3) Added fast-path preflight and dynamic error handling in `apps/api/src/vercel.ts`.

@@ -66,11 +66,59 @@ export const chapters = pgTable('chapters', {
   chapterNum: real('chapter_num').notNull(), // real supports decimal chapters like 12.5
   title: text('title'),
   url: text('url'),
+  normalizedUrl: text('normalized_url'),
+  status: varchar('status', { length: 30 }).notNull().default('accepted'), // 'accepted' | 'duplicate_flagged'
+  duplicateOfChapterId: integer('duplicate_of_chapter_id'),
+  contentFingerprint: text('content_fingerprint'),
+  correctionNote: text('correction_note'),
   publishedAt: timestamp('published_at'),
   discoveredAt: timestamp('discovered_at').notNull().defaultNow(),
 }, (t) => ({
   unq: unique().on(t.manhwaId, t.chapterNum),
 }));
+
+// ── ignored source entries ────────────────────────────────────────────────────
+// Tracks scanlator source entries marked as wrong content / duplicate / bad
+// metadata so they are skipped on subsequent syncs without blacklisting the
+// source or blocking other scanlators. Preserved for recheck & change detection.
+export const ignoredSourceEntries = pgTable('ignored_source_entries', {
+  id: serial('id').primaryKey(),
+  manhwaId: integer('manhwa_id').notNull().references(() => manhwa.id, { onDelete: 'cascade' }),
+  sourceId: integer('source_id').references(() => sources.id, { onDelete: 'cascade' }),
+  reportedChapterNum: real('reported_chapter_num').notNull(),
+  rawUrl: text('raw_url'),
+  normalizedUrl: text('normalized_url').notNull(),
+  reason: text('reason').notNull(),
+  rejectedFingerprint: text('rejected_fingerprint'),
+  latestDetectedFingerprint: text('latest_detected_fingerprint'),
+  latestDetectedChapterNum: real('latest_detected_chapter_num'),
+  latestDetectedTitle: text('latest_detected_title'),
+  latestDetectedPublishedAt: timestamp('latest_detected_published_at'),
+  status: varchar('status', { length: 30 }).notNull().default('ignored'), // 'ignored' | 'changed_pending_review' | 'restored'
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  lastCheckedAt: timestamp('last_checked_at'),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+}, (t) => ({
+  sourceNormalizedUrlUnique: unique().on(t.manhwaId, t.sourceId, t.normalizedUrl),
+}));
+
+// ── chapter correction history ────────────────────────────────────────────────
+// Append-only audit log retaining manual edits, duplicate resolutions, ignores,
+// and restorations.
+export const chapterCorrections = pgTable('chapter_corrections', {
+  id: serial('id').primaryKey(),
+  manhwaId: integer('manhwa_id').notNull().references(() => manhwa.id, { onDelete: 'cascade' }),
+  chapterId: integer('chapter_id'),
+  sourceId: integer('source_id'),
+  action: varchar('action', { length: 40 }).notNull(),
+  originalChapterNum: real('original_chapter_num'),
+  correctedChapterNum: real('corrected_chapter_num'),
+  targetDuplicateChapterNum: real('target_duplicate_chapter_num'),
+  normalizedUrl: text('normalized_url'),
+  reason: text('reason'),
+  metadata: jsonb('metadata').$type<Record<string, unknown>>(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
 
 // ── progress ──────────────────────────────────────────────────────────────────
 // User-scoped progress — supports multi-user tracking
@@ -148,6 +196,12 @@ export type InsertSyncRunRow = typeof syncRuns.$inferInsert;
 
 export type ManhwaCover = typeof manhwaCovers.$inferSelect;
 export type InsertManhwaCover = typeof manhwaCovers.$inferInsert;
+
+export type IgnoredSourceEntryRow = typeof ignoredSourceEntries.$inferSelect;
+export type InsertIgnoredSourceEntryRow = typeof ignoredSourceEntries.$inferInsert;
+
+export type ChapterCorrectionRow = typeof chapterCorrections.$inferSelect;
+export type InsertChapterCorrectionRow = typeof chapterCorrections.$inferInsert;
 
 // ── Better Auth tables ──────────────────────────────────────────────────────
 export * from './auth';
