@@ -5,13 +5,13 @@ import { getAdapterBadgeClass } from '@/features/sources/utils/adapterColors';
 import { ManhwaCoverImage } from '../common/ManhwaCoverImage';
 import { SourceDetailRow } from './SourceDetailRow';
 import type { ManhwaGroup } from '../views/ManhwaSourcesView';
+import { useSourcesViewContext } from '../views/SourcesViewContext';
 
 interface ManhwaSourceListRowProps {
   group: ManhwaGroup;
   index: number;
   isExpanded: boolean;
   onToggleExpand: () => void;
-  onOpenManageModal: () => void;
 }
 
 export function ManhwaSourceListRow({
@@ -19,8 +19,8 @@ export function ManhwaSourceListRow({
   index,
   isExpanded,
   onToggleExpand,
-  onOpenManageModal,
 }: ManhwaSourceListRowProps) {
+  const { openManageModal } = useSourcesViewContext();
   const hasTelegram = group.sources.some((s) => s.type === 'telegram');
   const hasWebsite = group.sources.some((s) => s.type === 'website');
   const isSingleSource = group.sources.length === 1;
@@ -104,7 +104,7 @@ export function ManhwaSourceListRow({
           <Button
             variant="ghost"
             size="sm"
-            onClick={onOpenManageModal}
+            onClick={() => openManageModal(group)}
             className="text-xs text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 bg-[#161719] border border-amber-500/20 rounded-lg px-2.5 h-8 btn-press gap-1"
             title="Add or manage sources in modal"
           >

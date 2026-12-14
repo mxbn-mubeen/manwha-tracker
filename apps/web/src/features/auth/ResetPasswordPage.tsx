@@ -15,6 +15,13 @@ export function ResetPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
 
+  // Redirect home shortly after password reset succeeds
+  useEffect(() => {
+    if (!done) return;
+    const timer = setTimeout(() => navigate('/', { replace: true }), 2500);
+    return () => clearTimeout(timer);
+  }, [done, navigate]);
+
   // If no token in URL, redirect home
   useEffect(() => {
     if (!token) {
@@ -46,7 +53,6 @@ export function ResetPasswordPage() {
       } else {
         setDone(true);
         toast.success('✅ Password reset! You can now sign in');
-        setTimeout(() => navigate('/', { replace: true }), 2500);
       }
     } catch (err: any) {
       toast.error(err?.message || 'Failed to reset password — link may be expired');

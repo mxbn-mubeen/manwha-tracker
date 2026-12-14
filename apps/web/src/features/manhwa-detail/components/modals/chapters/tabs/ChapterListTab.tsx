@@ -1,18 +1,18 @@
 import { useState, useMemo, useRef } from 'react';
 import { trpc } from '@/lib/trpc';
 import { toast } from 'sonner';
-import { formatSourceLabel, type ChapterItem } from './types';
-import { ChapterCompactCard } from './ChapterCompactCard';
-import { ChapterListToolbar } from './ChapterListToolbar';
+import { formatSourceLabel, type ChapterItem } from '../types';
+import { ChapterCompactCard } from '../cards/ChapterCompactCard';
+import { ChapterListToolbar } from '../controls/ChapterListToolbar';
+import { useManageChaptersContext } from '../ManageChaptersContext';
 
 interface ChapterListTabProps {
-  manhwaId: number;
   chapters: ChapterItem[];
   onAction: (mode: 'renumber' | 'duplicate' | 'ignore', chapter: ChapterItem) => void;
 }
 
-export function ChapterListTab({ manhwaId, chapters, onAction }: ChapterListTabProps) {
-  const utils = trpc.useUtils();
+export function ChapterListTab({ chapters, onAction }: ChapterListTabProps) {
+  const { invalidateAll } = useManageChaptersContext();
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [sourceFilter, setSourceFilter] = useState<string>('all');
   const lastClickedIdx = useRef<number | null>(null);
@@ -30,14 +30,6 @@ export function ChapterListTab({ manhwaId, chapters, onAction }: ChapterListTabP
     if (sourceFilter === 'all') return chapters;
     return chapters.filter((c) => formatSourceLabel(c.adapterKey, c.sourceId) === sourceFilter);
   }, [chapters, sourceFilter]);
-
-  const invalidateAll = () => {
-    utils.manhwa.getChapters.invalidate(manhwaId);
-    utils.manhwa.getIgnoredEntries.invalidate(manhwaId);
-    utils.manhwa.getCorrectionHistory.invalidate(manhwaId);
-    utils.manhwa.getById.invalidate(manhwaId);
-    utils.manhwa.getAll.invalidate();
-  };
 
   const deleteMut = trpc.manhwa.deleteChapter.useMutation({
     onSuccess: () => { toast.success('Chapter removed'); invalidateAll(); },
@@ -126,7 +118,6 @@ export function ChapterListTab({ manhwaId, chapters, onAction }: ChapterListTabP
   return (
     <>
       <ChapterListToolbar
-        manhwaId={manhwaId}
         selectedSourceIds={selectedChapterSourceIds}
         minSelectedChapter={minSelectedChapter}
         totalCount={chapters.length}

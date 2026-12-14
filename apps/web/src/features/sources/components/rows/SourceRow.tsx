@@ -1,49 +1,22 @@
-import { useState } from "react";
-import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { toast } from "sonner";
 import { Loader2, Pencil, Check, X, Link2, Copy, RefreshCw, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { getAdapterBadgeClass } from "@/features/sources/utils/adapterColors";
 import { ManhwaCoverImage } from "../common/ManhwaCoverImage";
+import { useSourceRowActions } from "../../hooks/useSourceRowActions";
 
 export function SourceRow({ source }: { source: any }) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [editUrl, setEditUrl] = useState(source.url);
-  const utils = trpc.useUtils();
-
-  const updateMutation = trpc.manhwa.updateSourceUrl.useMutation({
-    onSuccess: () => {
-      toast.success("Source updated successfully!");
-      setIsEditing(false);
-      utils.manhwa.getAllSources.invalidate();
-      utils.manhwa.getAll.invalidate();
-    },
-    onError: (err) => {
-      toast.error(err.message);
-    }
-  });
-  
-  const removeMutation = trpc.manhwa.removeSource.useMutation({
-    onSuccess: () => {
-      toast.success("Source removed");
-      utils.manhwa.getAllSources.invalidate();
-    }
-  });
-
-  const handleSave = () => {
-    if (editUrl.trim() === source.url) {
-      setIsEditing(false);
-      return;
-    }
-    updateMutation.mutate({ id: source.id, url: editUrl.trim() });
-  };
-  
-  const handleCopy = () => {
-    navigator.clipboard.writeText(source.url);
-    toast.success("URL copied to clipboard");
-  };
+  const {
+    isEditing,
+    setIsEditing,
+    editUrl,
+    setEditUrl,
+    updateMutation,
+    removeMutation,
+    handleSave,
+    handleCopy,
+  } = useSourceRowActions(source);
 
   let dotColorClass = "bg-zinc-600";
   const badgeClass = getAdapterBadgeClass(source.adapterKey);

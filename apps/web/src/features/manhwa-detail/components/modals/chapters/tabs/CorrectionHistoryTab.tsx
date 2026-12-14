@@ -1,5 +1,6 @@
 import { trpc } from '@/lib/trpc';
-import { formatShortDate } from './types';
+import { formatShortDate } from '../types';
+import { useManageChaptersContext } from '../ManageChaptersContext';
 
 const ACTION_LABEL: Record<string, string> = {
   delete: 'Deleted',
@@ -12,7 +13,8 @@ const ACTION_LABEL: Record<string, string> = {
   resolve_duplicate: 'Duplicate Resolved',
 };
 
-export function CorrectionHistoryTab({ manhwaId }: { manhwaId: number }) {
+export function CorrectionHistoryTab() {
+  const { manhwaId } = useManageChaptersContext();
   const { data: history = [], isLoading } = trpc.manhwa.getCorrectionHistory.useQuery(manhwaId);
 
   if (isLoading) return <div className="p-4 text-xs text-zinc-500 text-center">Loading...</div>;

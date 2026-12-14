@@ -1,8 +1,5 @@
-import { useState } from 'react';
-import { trpc } from '@/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { toast } from 'sonner';
 import {
   Globe,
   Send,
@@ -17,35 +14,19 @@ import {
 } from 'lucide-react';
 import { getAdapterBadgeClass } from '@/features/sources/utils/adapterColors';
 import type { SourceItem } from '../views/ManhwaSourcesView';
+import { useSourceRowActions } from '../../hooks/useSourceRowActions';
 
 export function SourceDetailRow({ source }: { source: SourceItem }) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [editUrl, setEditUrl] = useState(source.url);
-  const utils = trpc.useUtils();
-
-  const updateMutation = trpc.manhwa.updateSourceUrl.useMutation({
-    onSuccess: () => {
-      toast.success('Source URL updated!');
-      setIsEditing(false);
-      utils.manhwa.getAllSources.invalidate();
-    },
-    onError: (err) => toast.error(err.message),
-  });
-
-  const removeMutation = trpc.manhwa.removeSource.useMutation({
-    onSuccess: () => {
-      toast.success('Source removed');
-      utils.manhwa.getAllSources.invalidate();
-    },
-  });
-
-  const handleSave = () => {
-    if (editUrl.trim() === source.url) {
-      setIsEditing(false);
-      return;
-    }
-    updateMutation.mutate({ id: source.id, url: editUrl.trim() });
-  };
+  const {
+    isEditing,
+    setIsEditing,
+    editUrl,
+    setEditUrl,
+    updateMutation,
+    removeMutation,
+    handleSave,
+    handleCopy,
+  } = useSourceRowActions(source);
 
   const isTele = source.type === 'telegram';
   const badgeCls = getAdapterBadgeClass(source.adapterKey);
@@ -134,10 +115,7 @@ export function SourceDetailRow({ source }: { source: SourceItem }) {
               size="icon"
               variant="ghost"
               className="h-7 w-7 rounded text-zinc-400 hover:text-white bg-[#161719] border border-border/20"
-              onClick={() => {
-                navigator.clipboard.writeText(source.url);
-                toast.success('URL copied to clipboard');
-              }}
+              onClick={handleCopy}
               title="Copy URL"
             >
               <Copy className="h-3 w-3" />

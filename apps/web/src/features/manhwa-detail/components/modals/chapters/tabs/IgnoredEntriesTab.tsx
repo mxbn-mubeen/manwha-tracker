@@ -4,11 +4,12 @@ import { Button } from '@/components/ui/button';
 import { trpc } from '@/lib/trpc';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { formatSourceLabel } from './types';
-import { IgnoredCompactCard, type IgnoredEntryItem } from './IgnoredCompactCard';
+import { formatSourceLabel } from '../types';
+import { IgnoredCompactCard, type IgnoredEntryItem } from '../cards/IgnoredCompactCard';
+import { useManageChaptersContext } from '../ManageChaptersContext';
 
-export function IgnoredEntriesTab({ manhwaId }: { manhwaId: number }) {
-  const utils = trpc.useUtils();
+export function IgnoredEntriesTab() {
+  const { manhwaId, invalidateAll } = useManageChaptersContext();
   const { data: entries = [], isLoading } = trpc.manhwa.getIgnoredEntries.useQuery(manhwaId);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [sourceFilter, setSourceFilter] = useState<string>('all');
@@ -27,13 +28,6 @@ export function IgnoredEntriesTab({ manhwaId }: { manhwaId: number }) {
     if (sourceFilter === 'all') return entries;
     return entries.filter((e) => formatSourceLabel(e.adapterKey, e.sourceId) === sourceFilter);
   }, [entries, sourceFilter]);
-
-  const invalidateAll = () => {
-    utils.manhwa.getIgnoredEntries.invalidate(manhwaId);
-    utils.manhwa.getChapters.invalidate(manhwaId);
-    utils.manhwa.getCorrectionHistory.invalidate(manhwaId);
-    utils.manhwa.getById.invalidate(manhwaId);
-  };
 
   const reviewMut = trpc.manhwa.reviewIgnoredEntry.useMutation({
     onSuccess: (res) => {

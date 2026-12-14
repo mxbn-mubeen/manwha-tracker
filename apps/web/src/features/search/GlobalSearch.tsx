@@ -78,58 +78,61 @@ export function GlobalSearch({ open, onClose }: GlobalSearchProps) {
   }, [query]);
 
   useEffect(() => {
-    if (open) {
-      setTimeout(() => inputRef.current?.focus(), 50);
-    } else {
+    if (!open) {
       setQuery('');
+      return;
     }
+    const timer = setTimeout(() => inputRef.current?.focus(), 50);
+    return () => clearTimeout(timer);
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      } else if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setSelectedIndex(prev => (prev + 1) % Math.max(1, totalResults));
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setSelectedIndex(prev => (prev - 1 + totalResults) % Math.max(1, totalResults));
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        if (query.trim()) {
-          const page = matchingPages[selectedIndex];
+  // Keep latest key handler in a ref so the window listener only binds while open
+  const keyDownRef = useRef<((e: KeyboardEvent) => void) | undefined>(undefined);
+  keyDownRef.current = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      onClose();
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedIndex(prev => (prev + 1) % Math.max(1, totalResults));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedIndex(prev => (prev - 1 + totalResults) % Math.max(1, totalResults));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (query.trim()) {
+        const page = matchingPages[selectedIndex];
+        if (page) {
+          navigate(page.path);
+          onClose();
+        } else {
+          const m = matchingManhwa[selectedIndex - matchingPages.length];
+          if (m) {
+            navigate(`/manhwa/${m.id}`);
+            onClose();
+          }
+        }
+      } else {
+        const sugg = suggestions[selectedIndex];
+        if (sugg) {
+          navigate(`/manhwa/${sugg.id}`);
+          onClose();
+        } else {
+          const page = availablePages[selectedIndex - suggestions.length];
           if (page) {
             navigate(page.path);
             onClose();
-          } else {
-            const m = matchingManhwa[selectedIndex - matchingPages.length];
-            if (m) {
-              navigate(`/manhwa/${m.id}`);
-              onClose();
-            }
-          }
-        } else {
-          const sugg = suggestions[selectedIndex];
-          if (sugg) {
-            navigate(`/manhwa/${sugg.id}`);
-            onClose();
-          } else {
-            const page = availablePages[selectedIndex - suggestions.length];
-            if (page) {
-              navigate(page.path);
-              onClose();
-            }
           }
         }
       }
-    };
+    }
+  };
 
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => keyDownRef.current?.(e);
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, totalResults, selectedIndex, query, matchingPages, matchingManhwa, suggestions, availablePages, navigate, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

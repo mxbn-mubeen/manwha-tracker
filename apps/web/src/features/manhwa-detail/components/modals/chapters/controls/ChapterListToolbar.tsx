@@ -6,7 +6,6 @@ import { IGNORE_REASONS } from '@manhwa-tracker/shared';
 import { ExtraSourcesPicker } from './ExtraSourcesPicker';
 
 interface ChapterListToolbarProps {
-  manhwaId: number;
   selectedSourceIds: number[];
   minSelectedChapter?: number;
   totalCount: number;
@@ -23,7 +22,6 @@ interface ChapterListToolbarProps {
 }
 
 export function ChapterListToolbar({
-  manhwaId,
   selectedSourceIds,
   minSelectedChapter,
   totalCount,
@@ -143,7 +141,6 @@ export function ChapterListToolbar({
             </Button>
           </div>
           <ExtraSourcesPicker
-            manhwaId={manhwaId}
             excludeSourceIds={selectedSourceIds}
             minChapterNum={minSelectedChapter}
             selectedSourceIds={extraSourceIds}

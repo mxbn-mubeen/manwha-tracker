@@ -4,6 +4,14 @@ Append-only log. Never delete entries.
 
 ---
 
+- Problem: Short-lived Node scripts calling `fetchRenderedHtml()` (including `apps/worker/src/scripts/cron/cron-sync.ts` when Playwright-backed adapters run) stayed open indefinitely after finishing work.
+- Cause: `fetchRenderedHtml()` in `libs/parser/src/adapters/browser.ts` launches a module-level `sharedBrowser` Playwright Chromium singleton, keeping Node's event loop alive until `closeBrowser()` is explicitly called.
+- Fix: Added `closeBrowser()` in a `finally` block in `apps/worker/src/scripts/cron/cron-sync.ts`. Any short-lived CLI/diagnostic script using Playwright adapters must call `closeBrowser()` on exit.
+- Status: Resolved
+- Date: 2026-12-14
+
+---
+
 - Problem: Comparing series-list metadata fingerprints (`rejectedFingerprint` created without page inspection) against deep page-image fingerprints during rechecks triggered false-positive `changed_pending_review` alerts even when the source had not changed.
 - Cause: `computeChapterFingerprint` returned an unprefixed hash regardless of whether `pageCount`/`imageUrls` were included (`m:` metadata-only vs `c:` content+images), and recheck logic compared the two formats directly.
 - Fix: Prefixed metadata-only digests with `m:` and content-inspected digests with `c:` in `libs/utils/src/chapter-identity.ts`, and updated `sync.chapter-filter.ts` + `chapter-correction.service.ts` to cleanly upgrade an `m:` baseline to `c:` on the first deep inspection instead of falsely flagging a change. Also added `fetchRenderedHtml` fallback in `chapter-inspect.ts` for Cloudflare-protected chapter pages.

@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { useState } from 'react';
 import { X, Sparkles, KeyRound } from 'lucide-react';
+import { ModalShell } from '@/components/ui/ModalShell';
 import { ForgotPasswordForm } from './components/ForgotPasswordForm';
 import { SignInForm } from './components/SignInForm';
 
@@ -14,38 +14,8 @@ type Mode = 'signin' | 'signup' | 'forgot';
 
 export function AuthModal({ open, onClose, defaultMode = 'signin' }: AuthModalProps) {
   const [mode, setMode] = useState<Mode>(defaultMode);
-  const backdropRef = useRef<HTMLDivElement>(null);
-
-  // Escape key closes modal
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handler, true);
-    return () => window.removeEventListener('keydown', handler, true);
-  }, [open, onClose]);
-
-  // Lock body scroll while open
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [open]);
 
   if (!open) return null;
-
-  const handleBackdropMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === backdropRef.current) {
-      onClose();
-    }
-  };
 
   const headerTitle = mode === 'signin' ? 'Welcome Back' : mode === 'signup' ? 'Create Account' : 'Reset Password';
   const headerSub =
@@ -55,17 +25,15 @@ export function AuthModal({ open, onClose, defaultMode = 'signin' }: AuthModalPr
         ? 'Start tracking your manga library'
         : 'Enter your email to receive a reset link';
 
-  return createPortal(
-    <div
-      ref={backdropRef}
-      className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
-      onMouseDown={handleBackdropMouseDown}
+  return (
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      overlayClassName="z-[200] p-4"
+      backdropClassName="backdrop-blur-sm"
+      cardClassName="max-w-sm rounded-2xl shadow-2xl overflow-hidden"
     >
-      <div
-        className="relative w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden"
-        onMouseDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
-      >
+      <div onKeyDown={(e) => e.stopPropagation()}>
         <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-amber-500/20 via-transparent to-transparent pointer-events-none" />
 
         <div className="relative bg-[#0f1012] border border-border/40 rounded-2xl">
@@ -108,7 +76,6 @@ export function AuthModal({ open, onClose, defaultMode = 'signin' }: AuthModalPr
           </div>
         </div>
       </div>
-    </div>,
-    document.body
+    </ModalShell>
   );
 }

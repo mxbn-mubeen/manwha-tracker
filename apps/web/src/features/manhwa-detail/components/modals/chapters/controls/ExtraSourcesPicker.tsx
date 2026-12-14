@@ -1,8 +1,8 @@
 import { trpc } from '@/lib/trpc';
 import { cn } from '@/lib/utils';
+import { useManageChaptersContext } from '../ManageChaptersContext';
 
 interface ExtraSourcesPickerProps {
-  manhwaId: number;
   excludeSourceIds: number[];
   minChapterNum?: number;
   selectedSourceIds: number[];
@@ -15,12 +15,12 @@ interface ExtraSourcesPickerProps {
  * `realityquestmanhwa.online` at once before the next sync runs).
  */
 export function ExtraSourcesPicker({
-  manhwaId,
   excludeSourceIds,
   minChapterNum,
   selectedSourceIds,
   onChange,
 }: ExtraSourcesPickerProps) {
+  const { manhwaId } = useManageChaptersContext();
   const { data: manhwa } = trpc.manhwa.getById.useQuery(manhwaId);
   const excluded = new Set(excludeSourceIds);
 

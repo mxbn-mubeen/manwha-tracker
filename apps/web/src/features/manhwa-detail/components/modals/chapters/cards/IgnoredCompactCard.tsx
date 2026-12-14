@@ -2,7 +2,7 @@ import { RefreshCw, RotateCcw, ShieldBan, Trash2, AlertTriangle } from 'lucide-r
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { getAdapterBadgeClass } from '@/features/sources/utils/adapterColors';
-import { formatShortDate, formatSourceLabel } from './types';
+import { formatShortDate, formatSourceLabel } from '../types';
 
 export interface IgnoredEntryItem {
   id: number;

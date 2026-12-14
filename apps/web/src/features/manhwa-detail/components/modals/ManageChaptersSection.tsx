@@ -3,10 +3,11 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { trpc } from '@/lib/trpc';
 import { cn } from '@/lib/utils';
 import type { ChapterActionState, ChapterItem } from './chapters/types';
-import { ChapterActionPanel } from './chapters/ChapterActionPanel';
-import { ChapterListTab } from './chapters/ChapterListTab';
-import { IgnoredEntriesTab } from './chapters/IgnoredEntriesTab';
-import { CorrectionHistoryTab } from './chapters/CorrectionHistoryTab';
+import { ChapterActionPanel } from './chapters/controls/ChapterActionPanel';
+import { ChapterListTab } from './chapters/tabs/ChapterListTab';
+import { IgnoredEntriesTab } from './chapters/tabs/IgnoredEntriesTab';
+import { CorrectionHistoryTab } from './chapters/tabs/CorrectionHistoryTab';
+import { ManageChaptersProvider } from './chapters/ManageChaptersContext';
 
 interface ManageChaptersSectionProps {
   manhwaId: number;
@@ -60,62 +61,62 @@ export function ManageChaptersSection({
       )}
 
       {expanded && (
-        <div className="mt-1 rounded-lg border border-border/50 bg-[#0e0f11] flex flex-col overflow-hidden">
-          <div className="flex border-b border-border/30 bg-zinc-950/60 text-xs">
-            {(
-              [
-                ['chapters', `Chapters (${chaptersList.length})`],
-                ['ignored', `Ignored (${ignoredEntries.length})`],
-                ['history', 'History'],
-              ] as const
-            ).map(([tab, label]) => (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => setActiveTab(tab)}
-                className={cn(
-                  'px-3 py-2 font-medium transition-colors border-b-2',
-                  activeTab === tab
-                    ? 'border-amber-500 text-amber-300 bg-amber-500/5'
-                    : 'border-transparent text-zinc-400 hover:text-zinc-200',
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {actionState && activeTab === 'chapters' && (
-            <ChapterActionPanel
-              manhwaId={manhwaId}
-              action={actionState}
-              onClose={() => setActionState(null)}
-            />
-          )}
-
-          <div className={cn('overflow-y-auto custom-scrollbar', standalone ? 'max-h-[58vh]' : 'max-h-72')}>
-            {activeTab === 'chapters' && isLoading && (
-              <div className="p-3 text-xs text-zinc-500 text-center">Loading chapters…</div>
-            )}
-            {activeTab === 'chapters' && isError && (
-              <div className="p-3 text-xs text-red-400 text-center">
-                Failed to load chapters.
-                <button type="button" onClick={() => refetch()} className="ml-2 underline">
-                  Retry
+        <ManageChaptersProvider manhwaId={manhwaId}>
+          <div className="mt-1 rounded-lg border border-border/50 bg-[#0e0f11] flex flex-col overflow-hidden">
+            <div className="flex border-b border-border/30 bg-zinc-950/60 text-xs">
+              {(
+                [
+                  ['chapters', `Chapters (${chaptersList.length})`],
+                  ['ignored', `Ignored (${ignoredEntries.length})`],
+                  ['history', 'History'],
+                ] as const
+              ).map(([tab, label]) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setActiveTab(tab)}
+                  className={cn(
+                    'px-3 py-2 font-medium transition-colors border-b-2',
+                    activeTab === tab
+                      ? 'border-amber-500 text-amber-300 bg-amber-500/5'
+                      : 'border-transparent text-zinc-400 hover:text-zinc-200',
+                  )}
+                >
+                  {label}
                 </button>
-              </div>
-            )}
-            {activeTab === 'chapters' && !isLoading && !isError && (
-              <ChapterListTab
-                manhwaId={manhwaId}
-                chapters={chaptersList as ChapterItem[]}
-                onAction={(mode, chapter) => setActionState({ mode, chapter })}
+              ))}
+            </div>
+
+            {actionState && activeTab === 'chapters' && (
+              <ChapterActionPanel
+                action={actionState}
+                onClose={() => setActionState(null)}
               />
             )}
-            {activeTab === 'ignored' && <IgnoredEntriesTab manhwaId={manhwaId} />}
-            {activeTab === 'history' && <CorrectionHistoryTab manhwaId={manhwaId} />}
+
+            <div className={cn('overflow-y-auto custom-scrollbar', standalone ? 'max-h-[58vh]' : 'max-h-72')}>
+              {activeTab === 'chapters' && isLoading && (
+                <div className="p-3 text-xs text-zinc-500 text-center">Loading chapters…</div>
+              )}
+              {activeTab === 'chapters' && isError && (
+                <div className="p-3 text-xs text-red-400 text-center">
+                  Failed to load chapters.
+                  <button type="button" onClick={() => refetch()} className="ml-2 underline">
+                    Retry
+                  </button>
+                </div>
+              )}
+              {activeTab === 'chapters' && !isLoading && !isError && (
+                <ChapterListTab
+                  chapters={chaptersList as ChapterItem[]}
+                  onAction={(mode, chapter) => setActionState({ mode, chapter })}
+                />
+              )}
+              {activeTab === 'ignored' && <IgnoredEntriesTab />}
+              {activeTab === 'history' && <CorrectionHistoryTab />}
+            </div>
           </div>
-        </div>
+        </ManageChaptersProvider>
       )}
     </div>
   );

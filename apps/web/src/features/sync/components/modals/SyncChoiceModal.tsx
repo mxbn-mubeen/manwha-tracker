@@ -1,6 +1,5 @@
-import { useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { X, RefreshCw, Zap, History, ArrowRight } from 'lucide-react';
+import { ModalShell } from '@/components/ui/ModalShell';
 import { trpc } from '@/lib/trpc';
 import { toast } from 'sonner';
 
@@ -31,21 +30,6 @@ export function SyncChoiceModal({ open, onClose, onOpenHistory }: SyncChoiceModa
     },
   });
 
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = originalOverflow;
-    };
-  }, [open, onClose]);
-
   if (!open) return null;
 
   const handleTrigger = (forceFullRefresh: boolean) => {
@@ -55,24 +39,13 @@ export function SyncChoiceModal({ open, onClose, onOpenHistory }: SyncChoiceModa
 
   const isPending = syncMutation.isPending || isSyncing;
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
-      role="dialog"
-      aria-modal="true"
+  return (
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      cardClassName="max-w-md bg-[#121316] border border-border/30 rounded-2xl shadow-2xl overflow-hidden my-auto p-5 sm:p-6 space-y-4 animate-scale-up"
     >
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/80 backdrop-blur-md animate-modal-backdrop"
-        onClick={onClose}
-      />
-
-      {/* Modal Card */}
-      <div
-        className="relative w-full max-w-md bg-[#121316] border border-border/30 rounded-2xl shadow-2xl overflow-hidden my-auto p-5 sm:p-6 z-10 space-y-4 animate-scale-up"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
+      {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-base font-bold text-white flex items-center gap-2">
@@ -168,8 +141,6 @@ export function SyncChoiceModal({ open, onClose, onOpenHistory }: SyncChoiceModa
             </button>
           </div>
         )}
-      </div>
-    </div>,
-    document.body
+    </ModalShell>
   );
 }

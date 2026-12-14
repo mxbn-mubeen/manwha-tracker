@@ -4,17 +4,17 @@ import { trpc } from '@/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { IGNORE_REASONS, type DuplicateConflictStrategy } from '@manhwa-tracker/shared';
-import type { ChapterActionState } from './types';
+import type { ChapterActionState } from '../types';
 import { ExtraSourcesPicker } from './ExtraSourcesPicker';
+import { useManageChaptersContext } from '../ManageChaptersContext';
 
 interface ChapterActionPanelProps {
-  manhwaId: number;
   action: NonNullable<ChapterActionState>;
   onClose: () => void;
 }
 
-export function ChapterActionPanel({ manhwaId, action, onClose }: ChapterActionPanelProps) {
-  const utils = trpc.useUtils();
+export function ChapterActionPanel({ action, onClose }: ChapterActionPanelProps) {
+  const { invalidateAll } = useManageChaptersContext();
   const { chapter, mode } = action;
 
   const [newNum, setNewNum] = useState(String(chapter.chapterNum));
@@ -24,14 +24,6 @@ export function ChapterActionPanel({ manhwaId, action, onClose }: ChapterActionP
   const [alsoIgnore, setAlsoIgnore] = useState(true);
   const [reason, setReason] = useState(mode === 'ignore' ? IGNORE_REASONS[0].value : '');
   const [extraSourceIds, setExtraSourceIds] = useState<number[]>([]);
-
-  const invalidateAll = () => {
-    utils.manhwa.getChapters.invalidate(manhwaId);
-    utils.manhwa.getIgnoredEntries.invalidate(manhwaId);
-    utils.manhwa.getCorrectionHistory.invalidate(manhwaId);
-    utils.manhwa.getById.invalidate(manhwaId);
-    utils.manhwa.getAll.invalidate();
-  };
 
   const renumberMut = trpc.manhwa.correctChapterNumber.useMutation({
     onSuccess: () => {
@@ -190,7 +182,6 @@ export function ChapterActionPanel({ manhwaId, action, onClose }: ChapterActionP
             ))}
           </select>
           <ExtraSourcesPicker
-            manhwaId={manhwaId}
             excludeSourceIds={chapter.sourceId ? [chapter.sourceId] : []}
             minChapterNum={chapter.chapterNum}
             selectedSourceIds={extraSourceIds}

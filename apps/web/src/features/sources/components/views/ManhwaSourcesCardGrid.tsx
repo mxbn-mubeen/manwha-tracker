@@ -1,12 +1,11 @@
-import { useState } from 'react';
 import { Send, Globe, Layers, Plus } from 'lucide-react';
 import { ManhwaCoverImage } from '../common/ManhwaCoverImage';
-import { ManageSourcesModal } from '../modals/ManageSourcesModal';
 import { getAdapterBadgeClass } from '@/features/sources/utils/adapterColors';
 import type { ManhwaGroup } from './ManhwaSourcesView';
+import { useSourcesViewContext } from './SourcesViewContext';
 
 export function ManhwaSourcesCardGrid({ groups }: { groups: ManhwaGroup[] }) {
-  const [selectedGroup, setSelectedGroup] = useState<ManhwaGroup | null>(null);
+  const { openManageModal } = useSourcesViewContext();
 
   if (groups.length === 0) {
     return (
@@ -25,7 +24,7 @@ export function ManhwaSourcesCardGrid({ groups }: { groups: ManhwaGroup[] }) {
           return (
             <div
               key={group.manhwaId}
-              onClick={() => setSelectedGroup(group)}
+              onClick={() => openManageModal(group)}
               className="group relative rounded-xl overflow-hidden aspect-[3/4] bg-zinc-900 border border-border/40 hover:border-amber-500/60 transition-all cursor-pointer shadow-md hover:shadow-amber-500/10 flex flex-col justify-between card-hover-lift animate-card-enter"
               style={{ '--i': i } as React.CSSProperties}
             >
@@ -104,13 +103,6 @@ export function ManhwaSourcesCardGrid({ groups }: { groups: ManhwaGroup[] }) {
           );
         })}
       </div>
-
-      {selectedGroup && (
-        <ManageSourcesModal
-          group={selectedGroup}
-          onClose={() => setSelectedGroup(null)}
-        />
-      )}
     </>
   );
 }

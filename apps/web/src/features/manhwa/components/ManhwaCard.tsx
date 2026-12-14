@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { memo, useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, Plus, Check, BookmarkPlus } from 'lucide-react';
 import { cn, getUnreadCount, formatUnreadCount } from "@/lib/utils";
@@ -11,7 +11,7 @@ import type { RouterOutputs } from '@/lib/trpc';
 
 type Manhwa = RouterOutputs['manhwa']['getAll'][number];
 
-export function ManhwaCard({ manhwa }: { manhwa: Manhwa }) {
+export const ManhwaCard = memo(function ManhwaCard({ manhwa }: { manhwa: Manhwa }) {
   const { data: session } = useSession();
   const [imgFailed, setImgFailed] = useState(false);
   const utils = trpc.useUtils();
@@ -229,4 +229,4 @@ export function ManhwaCard({ manhwa }: { manhwa: Manhwa }) {
       </div>
     </div>
   );
-}
+});

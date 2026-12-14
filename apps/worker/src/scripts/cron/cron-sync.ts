@@ -14,26 +14,33 @@
  * below) — only a fatal/unhandled error exits non-zero.
  */
 import '../../env';
+import { closeBrowser } from '@manhwa-tracker/parser';
 import { SyncService } from '../../modules/sync/sync.service';
 
 async function main() {
-  const service = new SyncService();
-  const isFullRefresh = process.env.FORCE_FULL_REFRESH === 'true';
-  const result = await service.run('websites', 'github-cron', {
-    forceFullRefresh: isFullRefresh
-  });
+  try {
+    const service = new SyncService();
+    const isFullRefresh = process.env.FORCE_FULL_REFRESH === 'true';
+    const result = await service.run('websites', 'github-cron', {
+      forceFullRefresh: isFullRefresh
+    });
 
-  console.log(
-    `[cron-sync] scanned=${result.scannedSources} newChapters=${result.newChapters} ` +
-    `updatedManhwa=${result.updatedManhwa} duration=${result.duration}ms`,
-  );
+    console.log(
+      `[cron-sync] scanned=${result.scannedSources} newChapters=${result.newChapters} ` +
+      `updatedManhwa=${result.updatedManhwa} duration=${result.duration}ms`,
+    );
 
-  if (result.errors.length > 0) {
-    console.error(`[cron-sync] ${result.errors.length} error(s) (partial failure, continuing):`);
-    for (const err of result.errors) console.error(`  - ${err}`);
-    // We explicitly DO NOT exit with 1 here. Cloudflare 403s on scanlation sites are 
-    // extremely common from GitHub Actions IPs. Failing the whole workflow masks 
-    // successful syncs and causes alert fatigue.
+    if (result.errors.length > 0) {
+      console.error(`[cron-sync] ${result.errors.length} error(s) (partial failure, continuing):`);
+      for (const err of result.errors) console.error(`  - ${err}`);
+      // We explicitly DO NOT exit with 1 here. Cloudflare 403s on scanlation sites are 
+      // extremely common from GitHub Actions IPs. Failing the whole workflow masks 
+      // successful syncs and causes alert fatigue.
+    }
+  } finally {
+    // Ensure any shared Playwright Chromium instance launched during scraping is closed
+    // so this short-lived CLI process exits cleanly instead of hanging.
+    await closeBrowser().catch(() => {});
   }
 }
 

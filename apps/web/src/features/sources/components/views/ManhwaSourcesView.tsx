@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { LayoutGrid, List as ListIcon, AlertCircle, ArrowUpDown } from 'lucide-react';
 import { ManhwaSourcesCardGrid } from './ManhwaSourcesCardGrid';
 import { ManhwaSourceListRow } from '../rows/ManhwaSourceListRow';
-import { ManageSourcesModal } from '../modals/ManageSourcesModal';
+import { SourcesViewProvider } from './SourcesViewContext';
 
 export interface SourceItem {
   id: number;
@@ -27,7 +27,6 @@ type SortOption = 'title' | 'most-sources' | 'single-source';
 export function ManhwaSourcesView({ sources }: { sources: SourceItem[] }) {
   const [layout, setLayout] = useState<'grid' | 'list'>('grid');
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
-  const [modalGroup, setModalGroup] = useState<ManhwaGroup | null>(null);
   const [sortBy, setSortBy] = useState<SortOption>('title');
 
   // Group sources by manhwaId
@@ -85,7 +84,8 @@ export function ManhwaSourcesView({ sources }: { sources: SourceItem[] }) {
   }
 
   return (
-    <div className="space-y-4">
+    <SourcesViewProvider>
+      <div className="space-y-4">
       {/* View control bar: Counts, quick filters, and layout switcher */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-zinc-400 px-1">
         <div className="flex items-center gap-3 flex-wrap">
@@ -182,19 +182,11 @@ export function ManhwaSourcesView({ sources }: { sources: SourceItem[] }) {
               index={groupIdx}
               isExpanded={expandedIds.has(group.manhwaId)}
               onToggleExpand={() => toggleExpand(group.manhwaId)}
-              onOpenManageModal={() => setModalGroup(group)}
             />
           ))}
         </div>
       )}
-
-      {/* Global Manage Modal (when triggered from List view) */}
-      {modalGroup && (
-        <ManageSourcesModal
-          group={modalGroup}
-          onClose={() => setModalGroup(null)}
-        />
-      )}
-    </div>
+      </div>
+    </SourcesViewProvider>
   );
 }

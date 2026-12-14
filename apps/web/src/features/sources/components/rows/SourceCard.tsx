@@ -1,36 +1,19 @@
-import { useState } from "react";
-import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { toast } from "sonner";
 import { Loader2, Pencil, Check, ExternalLink } from "lucide-react";
 import { Link } from "react-router-dom";
 import { getAdapterBadgeClass } from "@/features/sources/utils/adapterColors";
+import { useSourceRowActions } from "../../hooks/useSourceRowActions";
 
 export function SourceCard({ source }: { source: any }) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [editUrl, setEditUrl] = useState(source.url);
-  const utils = trpc.useUtils();
-
-  const updateMutation = trpc.manhwa.updateSourceUrl.useMutation({
-    onSuccess: () => {
-      toast.success("Source updated successfully!");
-      setIsEditing(false);
-      utils.manhwa.getAllSources.invalidate();
-      utils.manhwa.getAll.invalidate();
-    },
-    onError: (err) => {
-      toast.error(err.message);
-    }
-  });
-
-  const handleSave = () => {
-    if (editUrl.trim() === source.url) {
-      setIsEditing(false);
-      return;
-    }
-    updateMutation.mutate({ id: source.id, url: editUrl.trim() });
-  };
+  const {
+    isEditing,
+    setIsEditing,
+    editUrl,
+    setEditUrl,
+    updateMutation,
+    handleSave,
+  } = useSourceRowActions(source);
 
   return (
     <div className="border border-border/30 rounded-lg bg-[#161719] p-4 space-y-3">

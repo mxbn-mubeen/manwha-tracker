@@ -30,7 +30,7 @@ export const comixToAdapter: WebsiteAdapter = {
 
   async chapterList(url) {
     const html = await fetchRenderedHtml(url, {
-      waitForSelector: "[class*=chapter], a[href*=chapter]",
+      waitForSelector: "a[href*=chapter], .mchap-row__primary",
       skipFlareSolverr: true,
     });
     return extractChaptersFromHtml(html, url, {
@@ -40,7 +40,7 @@ export const comixToAdapter: WebsiteAdapter = {
 
   async debugChapterList(url) {
     const html = await fetchRenderedHtml(url, {
-      waitForSelector: "[class*=chapter], a[href*=chapter]",
+      waitForSelector: "a[href*=chapter], .mchap-row__primary",
       skipFlareSolverr: true,
     });
     return debugExtractChapters(html, url, {

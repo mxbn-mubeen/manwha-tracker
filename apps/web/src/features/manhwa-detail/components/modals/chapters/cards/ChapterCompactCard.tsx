@@ -2,7 +2,7 @@ import { Trash2, Pencil, CopyCheck, EyeOff, AlertTriangle, CheckCircle2 } from '
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { getAdapterBadgeClass } from '@/features/sources/utils/adapterColors';
-import { formatShortDate, formatSourceLabel, type ChapterItem } from './types';
+import { formatShortDate, formatSourceLabel, type ChapterItem } from '../types';
 
 interface ChapterCompactCardProps {
   chapter: ChapterItem;
