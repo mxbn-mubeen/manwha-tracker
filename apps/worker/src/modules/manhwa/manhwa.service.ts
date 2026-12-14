@@ -1,6 +1,9 @@
-import { ManhwaRepository } from '@manhwa-tracker/database';
-import { ProgressRepository } from './progress.repository';
-import { SourcesRepository } from './sources.repository';
+import {
+  ManhwaRepository,
+  ProgressRepository,
+  SourcesRepository,
+  DEFAULT_ADMIN_USER_ID,
+} from '@manhwa-tracker/database';
 
 export class ManhwaService {
   private repo: ManhwaRepository;
@@ -76,8 +79,8 @@ export class ManhwaService {
     return await this.repo.getById(id);
   }
 
-  async updateProgress(manhwaId: number, chapter: number) {
-    return await this.progressRepo.updateProgress(manhwaId, chapter);
+  async updateProgress(manhwaId: number, chapter: number, userId: string = DEFAULT_ADMIN_USER_ID) {
+    return await this.progressRepo.updateProgress(manhwaId, chapter, userId);
   }
 
   async delete(id: number) {
@@ -93,7 +96,8 @@ export class ManhwaService {
   }
 
   async addSource(manhwaId: number, url: string, type: 'telegram' | 'website') {
-    return await this.sourcesRepo.addSource(manhwaId, url, type);
+    const { detectAdapterKey } = await import('@manhwa-tracker/parser');
+    return await this.sourcesRepo.addSource(manhwaId, url, type, detectAdapterKey);
   }
 
   async removeSource(manhwaId: number, url: string) {

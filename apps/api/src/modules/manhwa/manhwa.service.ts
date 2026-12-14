@@ -1,6 +1,8 @@
-import { ManhwaRepository } from "@manhwa-tracker/database";
-import { ProgressRepository } from "./progress.repository";
-import { SourcesRepository } from "./sources.repository";
+import {
+  ManhwaRepository,
+  ProgressRepository,
+  SourcesRepository,
+} from "@manhwa-tracker/database";
 
 export class ManhwaService {
   private repo: ManhwaRepository;
@@ -121,7 +123,8 @@ export class ManhwaService {
   }
 
   async addSource(manhwaId: number, url: string, type: "telegram" | "website") {
-    return await this.sourcesRepo.addSource(manhwaId, url, type);
+    const { detectAdapterKey } = await import("@manhwa-tracker/parser");
+    return await this.sourcesRepo.addSource(manhwaId, url, type, detectAdapterKey);
   }
 
   async removeSource(manhwaId: number, url: string) {
@@ -133,7 +136,8 @@ export class ManhwaService {
   }
 
   async updateSourceUrl(id: number, url: string) {
-    await this.sourcesRepo.updateSourceUrl(id, url);
+    const { detectAdapterKey } = await import("@manhwa-tracker/parser");
+    await this.sourcesRepo.updateSourceUrl(id, url, detectAdapterKey);
   }
 
   async getTelegramCount() {
@@ -153,6 +157,7 @@ export class ManhwaService {
   }
 
   async redetectAllAdapterKeys() {
-    return await this.sourcesRepo.redetectAllAdapterKeys();
+    const { detectAdapterKey } = await import("@manhwa-tracker/parser");
+    return await this.sourcesRepo.redetectAllAdapterKeys(detectAdapterKey);
   }
 }

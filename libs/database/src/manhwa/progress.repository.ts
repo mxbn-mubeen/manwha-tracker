@@ -1,5 +1,6 @@
-import { db, progress, chapters } from '@manhwa-tracker/database';
 import { eq, and } from 'drizzle-orm';
+import { db } from '../db';
+import { progress, chapters } from '../schema';
 
 export class ProgressRepository {
   async updateProgress(manhwaId: number, chapterNum: number, userId: string) {
@@ -10,15 +11,17 @@ export class ProgressRepository {
       .limit(1);
 
     if (!chapterRow) {
-      const [inserted] = await db.insert(chapters).values({
-        manhwaId,
-        chapterNum,
-        url: '',
-        title: `Chapter ${chapterNum}`,
-      })
-      .onConflictDoNothing()
-      .returning();
-      
+      const [inserted] = await db
+        .insert(chapters)
+        .values({
+          manhwaId,
+          chapterNum,
+          url: '',
+          title: `Chapter ${chapterNum}`,
+        })
+        .onConflictDoNothing()
+        .returning();
+
       if (inserted) {
         chapterRow = inserted;
       } else {
@@ -27,13 +30,13 @@ export class ProgressRepository {
           .from(chapters)
           .where(and(eq(chapters.manhwaId, manhwaId), eq(chapters.chapterNum, chapterNum)))
           .limit(1);
-        if (!found) throw new Error("Failed to create or find chapter");
+        if (!found) throw new Error('Failed to create or find chapter');
         chapterRow = found;
       }
     }
 
-    // Update or create progress for this specific user
-    await db.insert(progress)
+    await db
+      .insert(progress)
       .values({
         userId: userId as any,
         manhwaId,
@@ -49,12 +52,13 @@ export class ProgressRepository {
           lastReadAt: new Date(),
         },
       });
-      
+
     return chapterRow;
   }
 
   async startTracking(manhwaId: number, userId: string) {
-    await db.insert(progress)
+    await db
+      .insert(progress)
       .values({
         userId: userId as any,
         manhwaId,
@@ -73,13 +77,15 @@ export class ProgressRepository {
   }
 
   async stopTracking(manhwaId: number, userId: string) {
-    await db.delete(progress)
+    await db
+      .delete(progress)
       .where(and(eq(progress.manhwaId, manhwaId), eq(progress.userId, userId as any)));
     return { success: true };
   }
 
   async updateTrackingStatus(manhwaId: number, userId: string, status: string) {
-    await db.insert(progress)
+    await db
+      .insert(progress)
       .values({
         userId: userId as any,
         manhwaId,

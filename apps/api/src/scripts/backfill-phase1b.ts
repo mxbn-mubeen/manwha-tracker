@@ -65,7 +65,7 @@ async function main() {
         buffer = Buffer.from(parts[1], 'base64');
       } else if (m.coverUrl.startsWith('http')) {
         // External URL
-        const res = await fetch(m.coverUrl);
+        const res = await fetch(m.coverUrl, { signal: AbortSignal.timeout(15_000) });
         if (!res.ok) throw new Error(`Failed to fetch cover: ${res.status}`);
         const arrayBuffer = await res.arrayBuffer();
         buffer = Buffer.from(arrayBuffer);
