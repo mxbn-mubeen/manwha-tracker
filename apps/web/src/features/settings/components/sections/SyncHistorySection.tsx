@@ -28,7 +28,7 @@ export function SyncHistorySection() {
             <p className="text-sm">No syncs recorded yet.</p>
           </div>
         ) : (
-          history.map((run, i) => <RunCard key={i} run={run as SyncRun} onClose={() => {}} />)
+          history.map((run) => <RunCard key={run.id} run={run as SyncRun} onClose={() => {}} />)
         )}
       </div>
     </section>

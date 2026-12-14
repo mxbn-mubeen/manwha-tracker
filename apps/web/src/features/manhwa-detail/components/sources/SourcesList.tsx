@@ -101,7 +101,7 @@ export function SourcesList({ manhwaId, sources, latestChapter, canManage = true
 
             return (
               <div
-                key={i}
+                key={`${source.type}-${source.url}`}
                 className="group relative bg-[#111214] hover:bg-[#161719] border border-border/20 hover:border-amber-500/40 rounded-2xl p-4 sm:p-5 transition-all shadow-sm card-hover-lift"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">

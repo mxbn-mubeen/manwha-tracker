@@ -37,7 +37,7 @@ export function SyncHistoryDrawer({ open, onClose }: SyncHistoryDrawerProps) {
               <p className="text-xs opacity-60">Run a sync to see results here.</p>
             </div>
           ) : (
-            history.map((run, i) => <RunCard key={i} run={run as SyncRun} onClose={onClose} />)
+            history.map((run) => <RunCard key={run.id} run={run as SyncRun} onClose={onClose} />)
           )}
         </div>
       </SheetContent>
