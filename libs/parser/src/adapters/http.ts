@@ -56,6 +56,67 @@ type FlareSolverrResult =
   | { html: string; finalUrl: string; reason?: undefined }
   | { html: null; reason: "not-configured" | "unsolved" | "transient"; finalUrl?: undefined };
 
+// Serialize FlareSolverr calls in-process so a 512MB container never runs 2 Chromium
+// instances concurrently, and back off briefly if FlareSolverr is restarting (OOM/5xx).
+let flareSolverrTail: Promise<unknown> = Promise.resolve();
+let consecutiveTransientFailures = 0;
+let cooldownUntilMs = 0;
+const COOLDOWN_MS = 90_000;
+
+async function runFlareSolverrRequest(endpoint: string, url: string): Promise<FlareSolverrResult> {
+  const doRequest = async (): Promise<Response> =>
+    fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        cmd: "request.get",
+        url,
+        maxTimeout: 40_000,
+      }),
+      signal: AbortSignal.timeout(45_000),
+    });
+
+  try {
+    let res = await doRequest();
+
+    // Retry once on transient server-side errors (429, 5xx) after 15s so Chromium/OOM restart settles.
+    if (!res.ok && (res.status === 429 || res.status >= 500)) {
+      console.warn(`[http] FlareSolverr ${res.status} for ${url} — retrying in 15s`);
+      await new Promise((r) => setTimeout(r, 15_000));
+      res = await doRequest();
+    }
+    if (!res.ok) {
+      console.warn(`[http] FlareSolverr responded ${res.status} for ${url}`);
+      const isTransient = res.status === 429 || res.status >= 500;
+      if (isTransient) {
+        consecutiveTransientFailures++;
+        if (consecutiveTransientFailures >= 2) {
+          cooldownUntilMs = Date.now() + COOLDOWN_MS;
+          console.warn(`[http] FlareSolverr overloaded — cooling down for ${COOLDOWN_MS / 1000}s`);
+        }
+      }
+      return { html: null, reason: isTransient ? "transient" : "unsolved" };
+    }
+
+    const data = (await res.json()) as any;
+    if (data?.status !== "ok" || !data?.solution?.response) {
+      console.warn(`[http] FlareSolverr couldn't solve challenge for ${url}: ${data?.message ?? "unknown error"}`);
+      return { html: null, reason: "unsolved" };
+    }
+
+    consecutiveTransientFailures = 0;
+    return { html: data.solution.response as string, finalUrl: data.solution.url as string };
+  } catch (err) {
+    consecutiveTransientFailures++;
+    if (consecutiveTransientFailures >= 2) {
+      cooldownUntilMs = Date.now() + COOLDOWN_MS;
+      console.warn(`[http] FlareSolverr unreachable — cooling down for ${COOLDOWN_MS / 1000}s`);
+    }
+    console.warn(`[http] FlareSolverr request failed for ${url}:`, err instanceof Error ? err.message : err);
+    return { html: null, reason: "transient" };
+  }
+}
+
 /**
  * Ask a running FlareSolverr instance (https://github.com/FlareSolverr/FlareSolverr)
  * to solve the Cloudflare challenge for `url` and return the real HTML.
@@ -72,53 +133,21 @@ export async function solveViaFlareSolverr(url: string): Promise<FlareSolverrRes
     return { html: null, reason: "not-configured" };
   }
 
+  if (Date.now() < cooldownUntilMs) {
+    console.warn(`[http] FlareSolverr cooling down after recent overload — skipping ${url}`);
+    return { html: null, reason: "transient" };
+  }
+
   // FlareSolverr's API is at /v1, so auto-append it if the user just provided the host (e.g. http://localhost:8191)
   // Otherwise, a POST to / returns a 405 Method Not Allowed.
-  endpoint = endpoint.replace(/\/$/, '');
-  if (!endpoint.endsWith('/v1')) {
-    endpoint = endpoint + '/v1';
+  endpoint = endpoint.replace(/\/$/, "");
+  if (!endpoint.endsWith("/v1")) {
+    endpoint = endpoint + "/v1";
   }
 
-  const doRequest = async (): Promise<Response> =>
-    fetch(endpoint!, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        cmd: "request.get",
-        url,
-        maxTimeout: 60_000,
-      }),
-      signal: AbortSignal.timeout(65_000),
-    });
-
-  try {
-    let res = await doRequest();
-
-    // Retry once on transient server-side errors (429, 5xx) after a brief wait.
-    if (!res.ok && (res.status === 429 || res.status >= 500)) {
-      console.warn(`[http] FlareSolverr ${res.status} for ${url} — retrying in 5s`);
-      await new Promise(r => setTimeout(r, 5_000));
-      res = await doRequest();
-    }
-    if (!res.ok) {
-      // 429 = rate limited, 5xx = FlareSolverr temporarily overloaded.
-      // These are transient — mark the reason distinctly so callers can retry.
-      console.warn(`[http] FlareSolverr responded ${res.status} for ${url}`);
-      const isTransient = res.status === 429 || res.status >= 500;
-      return { html: null, reason: isTransient ? 'transient' : "unsolved" };
-    }
-
-    const data = await res.json() as any;
-    if (data?.status !== "ok" || !data?.solution?.response) {
-      console.warn(`[http] FlareSolverr couldn't solve challenge for ${url}: ${data?.message ?? "unknown error"}`);
-      return { html: null, reason: "unsolved" };
-    }
-
-    return { html: data.solution.response as string, finalUrl: data.solution.url as string };
-  } catch (err) {
-    console.warn(`[http] FlareSolverr request failed for ${url}:`, err instanceof Error ? err.message : err);
-    return { html: null, reason: "unsolved" };
-  }
+  const next = flareSolverrTail.then(() => runFlareSolverrRequest(endpoint!, url));
+  flareSolverrTail = next.catch(() => {});
+  return next;
 }
 
 /**
